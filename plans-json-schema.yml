@@ -1,10 +1,18 @@
 ---
-"$schema": http://json-schema.org/2020-12/schema#
+"$schema": https://json-schema.org/draft/2020-12/schema
+"$id": https://raw.githubusercontent.com/api-commons/plans/main/plans-json-schema.yml
 type: array
 title: Plans
-description: This is a schema for defining the plans associated with API consumption, providing a machine-readable way to describe plans, pricing, rate limiting, and other features.
+description: >-
+  This is a schema for defining the plans associated with API consumption, providing a
+  machine-readable way to describe plans, pricing, rate limiting, and other features.
+  An entry can carry a machine-readable unit price (currency, unitMetric, perQuantity,
+  unitPrice) bound to a model or an API operation, so an AI gateway or agent can load a
+  provider's prices directly instead of an operator typing in a price table. A gateway
+  computes the cost of a request as sum(quantity of unitMetric consumed / perQuantity * unitPrice)
+  over the entries that match the model or operation it called.
 items:
-- type: object
+  type: object
   properties:
     id:
       type: string
@@ -15,10 +23,21 @@ items:
     description:
       type: string
       description: A more detailed description of what an API plan is.
+    currency:
+      $ref: "#/$defs/currency"
+      description: Default ISO 4217 currency for every priced entry in this plan. An entry's own currency overrides it.
+    effectiveDate:
+      type: string
+      format: date
+      description: The date (ISO 8601, YYYY-MM-DD) from which the prices in this plan apply.
+    source:
+      type: string
+      format: uri
+      description: The provider's human-readable pricing page these prices were taken from.
     entries:
       type: array
       items:
-      - type: object
+        type: object
         properties:
           label:
             type: string
@@ -28,36 +47,92 @@ items:
             description: A more detailed over for the entry.
           metric:
             type: string
-            description: What metric is used to measure entry.
+            description: What metric is used to measure entry (free text, kept for backward compatibility; use unitMetric for machine-readable pricing).
           limit:
-            type: integer
-            description: The rate limit applied to this entry.
+            type: [integer, string]
+            description: The rate limit applied to this entry. An integer, or a string such as "Unlimited" or "Pay As You Go".
           timeFrame:
             type: string
-            description: What time frame constrains the entry.
+            description: What time frame constrains the entry (for example second, minute, day, month, or usage for pure pay-per-use).
           geo:
             type: string
             description: Any geographic region that applies to entry.
           unit:
-            type: integer
-            description: The unit of measurement applied to entry.
+            type: [integer, string]
+            description: The unit of measurement applied to entry (legacy; use perQuantity for machine-readable pricing).
           price:
+            type: [string, number]
+            description: The price being used to monetize entry (legacy, human-readable; use unitPrice for machine-readable pricing).
+          currency:
+            $ref: "#/$defs/currency"
+            description: ISO 4217 currency code for unitPrice. Overrides the plan's currency.
+          unitMetric:
             type: string
-            description: The price being used to monetize entry.
+            description: >-
+              The machine-readable unit being priced. Use one of the registered values, or an
+              x- prefixed value for anything else (for example x-session-hour, x-image).
+            anyOf:
+              - enum:
+                  - request
+                  - input-token
+                  - output-token
+                  - cached-input-token
+                  - cache-write-token
+                  - character
+                  - second
+                  - byte
+              - pattern: "^x-[a-z0-9-]+$"
+          perQuantity:
+            type: number
+            exclusiveMinimum: 0
+            description: How many units of unitMetric unitPrice buys (for example 1000000 for a price per million tokens, 1000 for a price per thousand requests). Defaults to 1.
+            default: 1
+          unitPrice:
+            type: number
+            minimum: 0
+            description: The price, in currency, for perQuantity units of unitMetric.
+          model:
+            type: string
+            description: The model identifier this entry prices, exactly as sent in the API request (for example claude-opus-5-5).
+          operation:
+            type: object
+            description: The API operation this entry prices. Give an operationId, or an OpenAPI path and method, or both.
+            properties:
+              operationId:
+                type: string
+                description: The operationId in the provider's OpenAPI.
+              path:
+                type: string
+                description: The OpenAPI path template (for example /v1/messages).
+              method:
+                type: string
+                enum: [get, put, post, delete, options, head, patch, trace]
+                description: The HTTP method, lower case as in OpenAPI.
+              openapi:
+                type: string
+                format: uri-reference
+                description: The OpenAPI document the operationId or path refers to.
+            anyOf:
+              - required: [operationId]
+              - required: [path, method]
+          condition:
+            type: string
+            description: Human-readable condition under which this price applies (for example "prompts over 100,000 tokens", "batch API").
+          effectiveDate:
+            type: string
+            format: date
+            description: The date (ISO 8601) from which this entry's price applies. Overrides the plan's effectiveDate.
         required:
           - label
-          - description
           - metric
-          - limit
-          - timeFrame
-          - geo
-          - unit
           - price
+        dependentRequired:
+          unitPrice: [unitMetric]
     elements:
       type: array
       description: An array of elements applied to tier.
       items:
-      - type: object
+        type: object
         description: Each individual element that is applied.
         properties:
           name:
@@ -70,4 +145,8 @@ items:
     - name
     - description
     - entries
-    - elements
+$defs:
+  currency:
+    type: string
+    pattern: "^[A-Z]{3}$"
+    description: An ISO 4217 alphabetic currency code, for example USD or EUR.

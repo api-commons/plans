@@ -1,0 +1,133 @@
+---
+# Machine-readable API pricing: one LLM's token prices plus per-request and per-time
+# server-side charges on the same API, so a gateway or agent can price a call directly.
+#
+# Every price below was read from Anthropic's own pricing page on 2026-12-07:
+#   https://platform.claude.com/docs/en/about-claude/pricing
+# Prices change. effectiveDate records when they were verified, not a provider-announced date.
+# Global (default) routing; US-only inference (inference_geo: "us") is billed at 1.1x and is not modeled here.
+- id: claude-api-opus-5-5
+  name: Claude API - Claude Opus 5.5
+  description: Pay-as-you-go token pricing for Claude Opus 5.5 on the Claude API (first-party), standard (non-batch, non-fast) mode.
+  currency: USD
+  effectiveDate: "2026-12-07"
+  source: https://platform.claude.com/docs/en/about-claude/pricing
+  entries:
+    - label: Input tokens
+      description: Base input tokens.
+      metric: token
+      timeFrame: usage
+      price: "$4 / MTok"
+      unitMetric: input-token
+      perQuantity: 1000000
+      unitPrice: 4
+      model: claude-opus-5-5
+      operation: {path: /v1/messages, method: post}
+    - label: Output tokens
+      description: Output tokens.
+      metric: token
+      timeFrame: usage
+      price: "$20 / MTok"
+      unitMetric: output-token
+      perQuantity: 1000000
+      unitPrice: 20
+      model: claude-opus-5-5
+      operation: {path: /v1/messages, method: post}
+    - label: Cache hits and refreshes
+      description: Reading a prompt prefix from the prompt cache (0.05x base input on this model).
+      metric: token
+      timeFrame: usage
+      price: "$0.20 / MTok"
+      unitMetric: cached-input-token
+      perQuantity: 1000000
+      unitPrice: 0.20
+      model: claude-opus-5-5
+      operation: {path: /v1/messages, method: post}
+    - label: 5-minute cache writes
+      description: Writing a prompt prefix to the 5-minute prompt cache.
+      metric: token
+      timeFrame: usage
+      price: "$5 / MTok"
+      unitMetric: cache-write-token
+      perQuantity: 1000000
+      unitPrice: 5
+      model: claude-opus-5-5
+      condition: 5-minute cache TTL
+      operation: {path: /v1/messages, method: post}
+    - label: 1-hour cache writes
+      description: Writing a prompt prefix to the 1-hour prompt cache.
+      metric: token
+      timeFrame: usage
+      price: "$8 / MTok"
+      unitMetric: cache-write-token
+      perQuantity: 1000000
+      unitPrice: 8
+      model: claude-opus-5-5
+      condition: 1-hour cache TTL
+      operation: {path: /v1/messages, method: post}
+  elements:
+    - name: Pay as you go
+    - name: Prompt caching
+
+- id: claude-api-server-tools
+  name: Claude API - server-side tool charges
+  description: Charges billed in addition to token usage, priced per request (web search) and per unit of time (code execution).
+  currency: USD
+  effectiveDate: "2026-12-07"
+  source: https://platform.claude.com/docs/en/about-claude/pricing
+  entries:
+    - label: Web search
+      description: Each web search counts as one use regardless of results returned; failed searches are not billed. Token costs are extra.
+      metric: request
+      timeFrame: usage
+      price: "$10 per 1,000 searches"
+      unitMetric: request
+      perQuantity: 1000
+      unitPrice: 10
+      operation: {path: /v1/messages, method: post}
+      condition: per web_search tool use (usage.server_tool_use.web_search_requests)
+    - label: Code execution
+      description: Billed by execution time when used without web search or web fetch, 5-minute minimum, beyond 1,550 free hours per organization per month.
+      metric: container-hour
+      timeFrame: usage
+      price: "$0.05 per hour, per container"
+      unitMetric: second
+      perQuantity: 3600
+      unitPrice: 0.05
+      operation: {path: /v1/messages, method: post}
+      condition: beyond 1,550 free hours per month; not billed when web search or web fetch is in the request
+    - label: Managed Agents session runtime
+      description: Accrues only while the session status is running.
+      metric: session-hour
+      timeFrame: usage
+      price: "$0.08 per session-hour"
+      unitMetric: x-session-hour
+      perQuantity: 1
+      unitPrice: 0.08
+  elements:
+    - name: Usage-based
+
+# A per-request API, CLEARLY MARKED EXAMPLE VALUES (not a real provider's prices):
+# a search API priced per call, bound to an operationId.
+- id: example-search-payg
+  name: Example Search API - Pay as you go (EXAMPLE VALUES)
+  description: Illustrative per-request pricing; the numbers are invented for the example.
+  currency: USD
+  effectiveDate: "2026-12-07"
+  entries:
+    - label: Search calls
+      description: Each call to the search operation.
+      metric: calls
+      limit: Pay As You Go
+      timeFrame: day
+      geo: US
+      unit: 1
+      price: ".0025"
+      unitMetric: request
+      perQuantity: 1
+      unitPrice: 0.0025
+      operation:
+        operationId: searchApis
+        openapi: https://example.com/openapi.yml
+  elements:
+    - name: Paid

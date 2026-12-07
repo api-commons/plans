@@ -10,6 +10,7 @@ API Plans are an [API Commons](http://apicommons.org) building block—an open, 
 
 - [plans-json-schema.yml](plans-json-schema.yml) — The JSON Schema that defines a set of plans.
 - [plans-example-1.yml](plans-example-1.yml) — A worked example defining access tiers for the APIs.io API.
+- [plans-example-token-pricing.yml](plans-example-token-pricing.yml) — Machine-readable unit pricing: Claude Opus 5.5 token prices and per-request / per-time server-tool charges (verified against Anthropic's pricing page, 2026-12-07), plus a per-request API with clearly marked example values.
 - [claude-openai-gemini-plans.yaml](claude-openai-gemini-plans.yaml) — A real-world example capturing the consumer plans for Claude, OpenAI, and Gemini.
 - [claude-openai-gemini-pricing.yaml](claude-openai-gemini-pricing.yaml) — A real-world example capturing the API (token) pricing for Claude, OpenAI, and Gemini.
 
@@ -22,6 +23,18 @@ The [plans-json-schema.yml](plans-json-schema.yml) defines a plans document as a
 - **description** — A more detailed description of what an API plan is.
 - **entries** — An array of the metered entries in the plan, each with a `label`, `description`, `metric`, `limit`, `timeFrame`, `geo`, `unit`, and `price`.
 - **elements** — An array of the features (each with a `name`) included in the plan tier.
+
+### Machine-readable pricing (optional, backward compatible)
+
+So an AI gateway or agent can load prices instead of an operator typing in a price table, a plan may add `currency` (ISO 4217), `effectiveDate` and `source`, and each entry may add:
+
+- **unitMetric** — `request`, `input-token`, `output-token`, `cached-input-token`, `cache-write-token`, `character`, `second`, `byte`, or an `x-` prefixed value.
+- **perQuantity** — how many units the price buys (e.g. `1000000` for per-million tokens).
+- **unitPrice** — a number, in the entry's or plan's `currency`.
+- **model** — the model id as sent in the request; **operation** — an `operationId` and/or OpenAPI `path` + `method`.
+- **condition**, **currency**, **effectiveDate** — per-entry overrides.
+
+Cost of a call = Σ (units consumed ÷ perQuantity × unitPrice) over the entries matching its model and operation. Existing documents remain valid: only `label`, `metric` and `price` are required on an entry.
 
 ## Example
 
